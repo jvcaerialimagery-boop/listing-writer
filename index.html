@@ -264,6 +264,15 @@
     header .wrap{flex-wrap:nowrap;align-items:center}
     .hbtns .lbl{display:none}
     .hbtns .btn-ghost{padding:8px 10px}
+  }
+  @media (max-width:479px){
+    /* four buttons on a phone: Install shows its icon only */
+    #btnInstall .lbl-m{display:none}
+    .hbtns{gap:5px}
+    .hbtns .btn-ghost{padding:8px}
+  }
+  @media (max-width:389px){ header h1{font-size:15px} header .brand{gap:9px} header .wrap{gap:10px} }
+  @media (max-width:899px){
     main.wrap{display:block;margin-top:-36px}
     main[data-step="1"] :is(.s2,.s3,.s4),
     main[data-step="2"] :is(.s1,.s3,.s4),
@@ -307,7 +316,8 @@
       </div>
     </div>
     <div class="hbtns">
-      <button class="btn-ghost btn-sm hbtn" id="btnInstall" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="lbl">Install app</span><span class="lbl-m">Install</span></button>
+      <button class="btn-ghost btn-sm hbtn" id="btnInstall" aria-label="Install app" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="lbl">Install app</span><span class="lbl-m">Install</span></button>
+      <button class="btn-ghost btn-sm hbtn" id="btnShareApp" aria-label="Share this app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></svg><span class="lbl">Share</span></button>
       <button class="btn-ghost btn-sm hbtn" id="btnHelp" aria-label="How to use"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span class="lbl">Help</span></button>
       <button class="btn-ghost btn-sm hbtn" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="lbl">Settings</span></button>
     </div>
@@ -494,7 +504,7 @@
     </div>
     <div class="req-err" id="reqErr" hidden>Enter your name and a phone number or email to continue.</div>
     <div class="actions"><button type="button" class="btn-primary" id="btnSettingsDone">Done</button></div>
-    <div class="hint" style="text-align:center;margin-top:12px">Listing Writer · version 12</div>
+    <div class="hint" style="text-align:center;margin-top:12px">Listing Writer · version 13</div>
   </div>
 </dialog>
 
@@ -1315,6 +1325,13 @@ async function shareText(title,text){
   if(navigator.share){ try{ await navigator.share({title,text}); return; }catch(e){ if(e&&e.name==="AbortError") return; } }
   const ok=await copyText(text); toast(ok?"Copied. Paste it anywhere.":"Select the text and copy it");
 }
+const APP_URL="https://jvcaerialimagery-boop.github.io/listing-writer/";
+async function shareApp(){
+  const data={title:"Listing Writer",text:"Listing description generator for real estate agents, by JVC Aerial Imagery.",url:APP_URL};
+  if(navigator.share){ try{ await navigator.share(data); return; }catch(e){ if(e&&e.name==="AbortError") return; } }
+  const ok=await copyText(APP_URL); toast(ok?"Link copied. Paste it anywhere.":"Copy the link from the address bar");
+}
+$("btnShareApp").onclick=shareApp;
 const SHARE_TITLES={out_headline:"Headline",out_mls:"MLS description",out_social:"Social post",out_email:"Email",aiPrompt:"AI prompt"};
 
 /* --------------- Open in AI --------------- */

@@ -1,6 +1,6 @@
 // Offline support: keeps the app itself available without internet.
 // Map lookups (ZIP and nearby places) always go to the network.
-const CACHE = "listing-writer-v13";
+const CACHE = "listing-writer-v14";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
