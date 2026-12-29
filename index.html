@@ -487,7 +487,7 @@
     <div class="set-sec" id="secListings">
       <h3>Listings</h3>
       <button type="button" class="btn-primary" id="btnNew">+ New listing</button>
-      <div class="hint">Every listing saves automatically. Tap one to reopen it.</div>
+      <div class="hint">Every listing saves automatically. Tap one to reopen it. The 500 you used last are kept.</div>
       <div id="savedList"></div>
     </div>
     <div class="set-sec" id="secWriting">
@@ -504,7 +504,7 @@
     </div>
     <div class="req-err" id="reqErr" hidden>Enter your name and a phone number or email to continue.</div>
     <div class="actions"><button type="button" class="btn-primary" id="btnSettingsDone">Done</button></div>
-    <div class="hint" style="text-align:center;margin-top:12px">Listing Writer · version 13</div>
+    <div class="hint" style="text-align:center;margin-top:12px">Listing Writer · version 14</div>
   </div>
 </dialog>
 
@@ -784,12 +784,18 @@ const FH = [
   [/\bsafe (neighborhood|area|street|community)\b|\blow[- ]crime\b/i,"safe neighborhood / low crime","Avoid safety claims. Describe amenities instead.",m=>/crime/i.test(m)?"quiet":m.replace(/safe/i,"desirable")],
   [/\bexclusive (neighborhood|community|area)\b|\brestricted\b/i,"exclusive / restricted","Use \"sought-after\" or \"desirable\".",m=>/restricted/i.test(m)?null:m.replace(/exclusive/i,"sought-after")],
   [/\b(church(es)?|synagogue|mosque|temple|christian|jewish|muslim|catholic)\b/i,"religious references","Avoid naming places of worship or religions as selling points.",()=>null],
-  [/\b(ethnic|integrated|diverse neighborhood|hispanic|latino|asian|african[- ]american|white neighborhood)\b/i,"race / ethnicity / national origin","Remove references to race, ethnicity or national origin.",()=>null],
+  [/\b(ethnic|integrated (neighborhood|community|area|schools?)|diverse neighborhood|hispanic|latino|asian|african[- ]american|white neighborhood)\b/i,"race / ethnicity / national origin","Remove references to race, ethnicity or national origin.",()=>null],
   [/\b(handicap(ped)?|able[- ]bodied|wheelchair[- ]bound|mentally|disabled)\b/i,"disability language","Describe accessibility features factually, e.g. \"zero-step entry\", \"wide doorways\".",()=>null],
   [/\b(man cave|mother[- ]in[- ]law|nanny (suite|quarters)|his and hers?)\b/i,"gendered / familial room names","Try \"bonus room\", \"accessory suite\", \"guest suite\", \"dual closets\".",m=>/man cave/i.test(m)?"bonus room":/mother/i.test(m)?"accessory":/nanny/i.test(m)?"guest suite":"dual"],
   [/\bperfect for (a |the )?(family|families|kids|couple|retirees?|singles?|students?)\b/i,"\"perfect for [type of person]\"","Say what the space is perfect for (\"entertaining\", \"working from home\").",()=>"perfect for entertaining"],
   [/\b(great|good|best|top[- ]rated) schools?\b/i,"school quality claims","State facts (\"served by Lincoln Elementary\") and let buyers verify.",m=>"nearby school"+(/schools$/i.test(m)?"s":"")]
 ];
+/* Plain facts that only look like one of the words above ("single-level", "Family Dollar"). They are matched first, so they are never flagged or removed. */
+const FACTS="\\b(?:(?:multi|single|two|three|four|[2-4])[- ]?family|family (?:dollar|fare)|single[- ](?:level|stor(?:e?y|ied)|floor|stall|car|garage|bay|bath(?:room)?|pane|hung|door|wide|owner|sink|vanity|slip|unit|tenant)|couple of|(?:church|temple) (?:st|street|rd|road|ave|avenue|dr|drive|ln|lane)|deed[- ]restrict(?:ed|ions?))\\b";
+const FH_RE=FH.map(r=>new RegExp("("+FACTS+")|"+r[0].source,"gi"));
+function fhFixes(i,text){ // what the button would do with each flagged word: a replacement, or null = remove
+  return [...text.matchAll(FH_RE[i])].filter(m=>!m[1]).map(m=>FH[i][3](m[0]));
+}
 
 /* --------------- Helpers --------------- */
 const $ = id => document.getElementById(id);
@@ -811,7 +817,7 @@ const store = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } }
 };
-function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),1800); }
+function toast(msg,ms=1800){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),ms); }
 async function copyText(text){
   try{ await navigator.clipboard.writeText(text); return true; }
   catch(e){
@@ -1047,13 +1053,8 @@ function assemble(S, limit, length){
 
 function profile(){ return store.get("ldg_profile",{}); }
 
-function hashtags(d){
-  const tags=["#JustListed","#HomeForSale","#RealEstate"];
-  if(d.area){ const a=d.area.replace(/[^A-Za-z0-9]/g,""); if(a) tags.push("#"+a+"Homes","#"+a+"RealEstate"); }
-  const toneTag={luxury:"#LuxuryHomes",warm:"#DreamHome",modern:"#ModernHome",investor:"#InvestmentProperty",ready:"#MoveInReady"}[d.tone];
-  tags.push(toneTag);
-  const p=profile(); if(p.tags) splitList(p.tags.replace(/\s+/g,",")).forEach(t=>tags.push(t.startsWith("#")?t:"#"+t));
-  return [...new Set(tags)].join(" ");
+function ownTags(p){ // the agent's own hashtags from Settings, with or without the #
+  return [...new Set(splitList((p.tags||"").replace(/\s+/g,",")).map(t=>t.startsWith("#")?t:"#"+t))].join(" ");
 }
 
 function contactLine(){
@@ -1094,38 +1095,36 @@ function renderSummary(d){
 }
 const EMPTY_HTML='<div class="empty"><svg width="84" height="70" viewBox="0 0 84 70" fill="none"><path d="M10 34 42 8l32 26" stroke="#f58220" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 30v32h48V30" stroke="#3a3c42" stroke-width="3" stroke-linejoin="round"/><rect x="35" y="42" width="14" height="20" rx="2" stroke="#3a3c42" stroke-width="3"/><path d="M2 66h80" stroke="#e8d9cc" stroke-width="3" stroke-linecap="round"/></svg>Start with the address and a few details.<br>Your headline, MLS description, social post and email appear here as you type.</div>';
 
-function fhSources(){ return ["special","nearby","street"]; }
+function fhSources(){ return ["special","nearby"]; } // not the street: "Church St" is a fact
 function runFH(){
   const box=$("fhBox");
   const all=fhSources().map(id=>$(id).value).join("\n");
-  const hits=FH.map((r,i)=>[r,i]).filter(([r])=>r[0].test(all));
+  const hits=FH.map((r,i)=>[r,i,fhFixes(i,all)]).filter(([, ,x])=>x.length);
   if(!hits.length){ box.innerHTML=""; return; }
   const div=document.createElement("div"); div.className="fh warn";
   div.innerHTML="<b>⚠ Fair-housing check</b>";
-  hits.forEach(([r,i])=>{
+  hits.forEach(([r,i,x])=>{
     const row=document.createElement("div"); row.className="fh-row";
     const t=document.createElement("div"); const b=document.createElement("b"); b.textContent=r[1]+": "; t.appendChild(b); t.appendChild(document.createTextNode(r[2]));
-    const btn=document.createElement("button"); btn.type="button"; btn.className="fixbtn"; btn.textContent="Fix"; btn.onclick=()=>applyFix(i);
+    const btn=document.createElement("button"); btn.type="button"; btn.className="fixbtn"; btn.textContent=x.includes(null)?"Remove":"Fix"; btn.onclick=()=>applyFix(i);
     row.appendChild(t); row.appendChild(btn); div.appendChild(row);
   });
   box.innerHTML=""; box.appendChild(div);
 }
 function applyFix(i){
-  const [re,, ,fix]=FH[i], g=new RegExp(re.source,"gi");
+  const gone=[];
   fhSources().forEach(id=>{
-    const el=$(id); if(!g.test(el.value)) return; g.lastIndex=0;
-    const items=id==="street"?[el.value]:splitList(el.value);
+    const el=$(id); if(!fhFixes(i,el.value).length) return;
     const out=[];
-    items.forEach(it=>{
-      g.lastIndex=0; if(!g.test(it)){ out.push(it); return; } g.lastIndex=0;
-      let remove=false;
-      const nv=it.replace(g,m=>{ const r=fix(m); if(r===null){ remove=true; return m; } return r; });
-      if(!remove) out.push(nv.replace(/\s{2,}/g," ").trim());
+    splitList(el.value).forEach(it=>{
+      const x=fhFixes(i,it);
+      if(x.includes(null)) gone.push(it);
+      else out.push(x.length?it.replace(FH_RE[i],(m,fact)=>fact?m:FH[i][3](m)).replace(/\s{2,}/g," ").trim():it);
     });
-    el.value=id==="street"?(out[0]||""):out.join(", ");
+    el.value=out.join(", ");
   });
   $("nearby").dispatchEvent(new Event("input",{bubbles:true}));
-  generate(); toast("Fixed");
+  generate(); gone.length?toast("Removed: "+gone.join(", "),6000):toast("Fixed");
 }
 
 /* --------------- AI prompt --------------- */
@@ -1195,6 +1194,8 @@ function updateAI(){
   lines.push("- Don't make claims about school quality or crime. Name amenities factually instead.");
   const cl=[p.name,p.brokerage,p.phone,p.email].filter(Boolean).join(", ");
   if(cl && task!=="mls"){ lines.push(""); lines.push("AGENT CONTACT (use in social posts and emails only): "+cl); }
+  const tags=ownTags(p);
+  if(tags && task!=="mls" && task!=="email"){ lines.push(""); lines.push("ALWAYS INCLUDE THESE HASHTAGS in social posts: "+tags); }
   $("aiPrompt").textContent=lines.join("\n");
 }
 
@@ -1262,15 +1263,16 @@ function autosave(){
   const list=listings(); if(!CUR.id){ CUR.id=Date.now(); store.set("ldg_current",CUR.id); }
   const ex=list.find(x=>x.id===CUR.id);
   if(ex){ ex.data=d; ex.at=Date.now(); } else list.push({id:CUR.id,at:Date.now(),data:d});
-  list.sort((a,b)=>b.at-a.at); store.set("ldg_saved",list.slice(0,40));
+  list.sort((a,b)=>b.at-a.at); store.set("ldg_saved",list.slice(0,500));
 }
 function loadListing(item){
   CUR.id=item.id; store.set("ldg_current",item.id);
   fillForm(item.data);
   generate();
 }
-function newListing(){
-  autosave();
+function newListing(){ autosave(); clearForm(); }
+function clearForm(){
+  clearTimeout(saveT);
   CUR.id=null; store.set("ldg_current",null);
   fillForm({}); $("area").value=""; $("state").value=""; ZIP.coords=null;
   varSeed=Math.floor(Math.random()*233280);
@@ -1289,7 +1291,7 @@ function renderSaved(){
     row.querySelector('[data-act=del]').onclick=()=>{
       if(!window.confirm("Delete \""+(item.data.street||"this listing")+"\"? This can't be undone.")) return;
       store.set("ldg_saved",listings().filter(x=>x.id!==item.id));
-      if(item.id===CUR.id){ CUR.id=null; store.set("ldg_current",null); }
+      if(item.id===CUR.id) clearForm(); // or the filled-in form would save it again
       renderSaved(); toast("Deleted");
     };
     host.appendChild(row);
